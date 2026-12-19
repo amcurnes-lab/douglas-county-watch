@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#142638"><title>Douglas County Watch</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{--navy:#142638;--ink:#172536;--muted:#64748b;--line:#e2e8f0;--bg:#f1f5f9;--blue:#2563eb}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,sans-serif}
+header{background:var(--navy);color:white;padding:15px max(16px,env(safe-area-inset-left));display:flex;justify-content:space-between;align-items:center;gap:12px;position:sticky;top:0;z-index:10}
+h1{font-size:19px;margin:0}.sub{font-size:12px;color:#cbd5e1}
+.badge{font-size:11px;font-weight:800;padding:6px 10px;border-radius:20px;background:#854d0e;color:#fef3c7;white-space:nowrap}
+main{max-width:1280px;margin:auto;padding:12px;display:grid;gap:14px}
+.panel{background:white;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.head{padding:13px 15px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}
+h2{font-size:15px;margin:0}.muted{color:var(--muted);font-size:12px}
+#map{height:430px;background:#e2e8f0}.filters{padding:12px;display:flex;gap:8px;flex-wrap:wrap;background:#f8fafc}
+select,button{font:inherit;border:1px solid #cbd5e1;border-radius:9px;padding:8px 10px;background:white;color:var(--ink)}
+#list{padding:10px;display:grid;gap:8px;max-height:620px;overflow:auto}
+.incident{padding:11px;border:1px solid var(--line);border-radius:10px;display:grid;grid-template-columns:38px 1fr auto;gap:10px;align-items:center;cursor:pointer}
+.symbol{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;font-size:19px}
+.incident strong{font-size:13px}.incident small{display:block;color:var(--muted);font-size:11px}
+#notice{padding:14px;color:var(--muted);font-size:13px}
+@media(min-width:850px){main{grid-template-columns:1.2fr .8fr}.map-panel{grid-column:1}.list-panel{grid-column:2;grid-row:1 / span 2}.map-panel #map{height:calc(100vh - 210px);min-height:470px}}
+</style></head>
+<body>
+<header><div><h1>📡 Douglas County Watch</h1><div class="sub">Lawrence · Eudora · Baldwin City · Lecompton · Rural Douglas County</div></div><span id="badge" class="badge">CONNECTING</span></header>
+<main>
+<section class="panel map-panel"><div class="head"><h2>Douglas County Incident Map</h2><span id="updated" class="muted">Waiting for feed…</span></div><div id="map"></div><div id="notice">This dashboard will show verified feed data only. No sample incidents are displayed as real calls.</div></section>
+<section class="panel list-panel"><div class="head"><h2>Dispatch Feed</h2><span id="count" class="muted">0 incidents</span></div>
+<div class="filters"><select id="area"><option value="All">All Douglas County</option><option>Eudora</option><option>Lawrence</option><option>Baldwin City</option><option>Lecompton</option><option>Rural</option></select><select id="status"><option value="All">Active & recent</option><option>Active</option><option>Cleared</option></select><select id="kind"><option value="All">All incident types</option><option>Medical</option><option>Fire</option><option>FireAlarm</option><option>Traffic</option><option>Hazmat</option><option>Police</option><option>Other</option></select></div>
+<div id="list"><div id="empty" class="muted">No verified incident feed is available yet.</div></div></section>
+</main>
+<footer style="text-align:center;padding:10px 16px 24px;color:#64748b;font-size:11px">Personal information display only · Not for official emergency response. Feed status and timestamp are shown separately from incident content.</footer>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const map=L.map('map').setView([38.925,-95.215],10);
+L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Tiles © Esri'}).addTo(map);
+let incidents=[],markers=[];
+const colors={Medical:'#dc2626',Fire:'#ea580c',FireAlarm:'#e11d48',Traffic:'#d97706',Hazmat:'#9333ea',Police:'#2563eb',Other:'#475569'};
+const icons={Medical:'✚',Fire:'🚒',FireAlarm:'🔔',Traffic:'🚗',Hazmat:'⚠️',Police:'🚓',Other:'🚨'};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function filtered(){return incidents.filter(x=>(area.value==='All'||x.city===area.value)&&(status.value==='All'||x.status===status.value)&&(kind.value==='All'||x.type===kind.value))}
+function render(){
+ const rows=filtered();count.textContent=rows.length+' incidents';list.innerHTML='';
+ markers.forEach(m=>map.removeLayer(m));markers=[];
+ if(!rows.length){list.innerHTML='<div class="muted" style="padding:14px">No incidents match these filters.</div>';return}
+ rows.forEach(x=>{
+  const c=colors[x.type]||colors.Other,icon=icons[x.type]||icons.Other;
+  const el=document.createElement('div');el.className='incident';
+  el.innerHTML='<span class="symbol" style="background:'+c+'18;color:'+c+'">'+icon+'</span><span><strong>'+esc(x.title||x.type||'Incident')+'</strong><small>'+esc(x.address||x.city||'Location unavailable')+' · '+esc(x.time||'')+'</small><small>'+esc(x.city||'')+' · '+esc((x.units||[]).join(', '))+'</small></span><small>'+esc(x.status||'')+'</small>';
+  el.onclick=()=>{if(Number.isFinite(+x.lat)&&Number.isFinite(+x.lon)){map.flyTo([+x.lat,+x.lon],14);const m=markers.find(z=>z._dcwId===x.id);if(m)m.openPopup()}};
+  list.appendChild(el);
+  if(Number.isFinite(+x.lat)&&Number.isFinite(+x.lon)){const m=L.marker([+x.lat,+x.lon]).addTo(map).bindPopup('<b>'+esc(x.title||x.type)+'</b><br>'+esc(x.address||''));m._dcwId=x.id;markers.push(m)}
+ });
+}
+async function refresh(){
+ try{
+  const r=await fetch('./data/incidents.json?ts='+Date.now(),{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);
+  const d=await r.json();if(!Array.isArray(d.incidents))throw Error('Unexpected feed format');
+  incidents=d.incidents;const t=d.updated_at?new Date(d.updated_at):null;
+  const age=t?Date.now()-t.getTime():Infinity;
+  badge.textContent=age<10*60*1000?'LIVE':age<60*60*1000?'STALE':'OLD DATA';
+  badge.style.background=age<10*60*1000?'#166534':'#854d0e';
+  updated.textContent=t?'Feed updated '+t.toLocaleString():'Timestamp unavailable';
+  notice.textContent=d.source||'Source: verified incident feed';
+  render();
+ }catch(e){
+  badge.textContent='OFFLINE';badge.style.background='#7f1d1d';
+  updated.textContent='Unable to load verified feed';
+  notice.textContent='No verified live feed is currently available ('+e.message+'). The dashboard will not substitute sample calls.';
+ }
+}
+['area','status','kind'].forEach(id=>document.getElementById(id).addEventListener('change',render));
+refresh();setInterval(refresh,60000);
+</script></body></html>
