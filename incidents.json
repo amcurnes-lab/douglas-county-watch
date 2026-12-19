@@ -1,6 +1,12 @@
 {
   "status": "offline",
   "lastSuccessAt": null,
-  "error": "Automated collector has not completed a successful authorized data read yet.",
+  "checkedAt": "2026-12-19T21:31:34Z",
+  "error": "PulsePoint returned HTTP 202 with an empty body.",
+  "diagnostic": {
+    "httpStatus": 202,
+    "contentType": "text/html; charset=UTF-8",
+    "bytes": 0
+  },
   "incidents": []
 }
