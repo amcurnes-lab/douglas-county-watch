@@ -1,7 +1,6 @@
 {
   "status": "offline",
   "lastSuccessAt": null,
-  "checkedAt": "2026-12-19T21:31:34Z",
   "error": "PulsePoint returned HTTP 202 with an empty body.",
   "diagnostic": {
     "httpStatus": 202,
