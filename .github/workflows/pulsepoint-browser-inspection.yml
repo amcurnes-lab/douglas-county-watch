@@ -1,0 +1,36 @@
+name: PulsePoint browser inspection
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Playwright
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+      - name: Open PulsePoint in Chromium
+        run: python scripts/pulsepoint_browser_probe.py
+      - name: Upload browser inspection
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pulsepoint-browser-inspection
+          path: |
+            pulsepoint-browser-report.json
+            pulsepoint-browser.png
+          if-no-files-found: warn
+          retention-days: 7
