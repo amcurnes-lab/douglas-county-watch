@@ -1,0 +1,6 @@
+{
+  "status": "offline",
+  "lastSuccessAt": null,
+  "error": "Automated collector has not completed a successful authorized data read yet.",
+  "incidents": []
+}
