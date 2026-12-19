@@ -107,8 +107,15 @@ async def main():
                     for term in ["Consolidated Fire 1", "Eudora Fire EMS", "Lawrence-Douglas Co."]:
                         await search_box.fill(term)
                         await page.wait_for_timeout(1800)
+                        await search_box.press("Enter")
+                        await page.wait_for_timeout(2500)
                         searches[term] = {
-                            "bodyText": (await page.locator("body").inner_text())[-7000:],
+                            "searchValue": await search_box.input_value(),
+                            "dialogs": await page.locator('[role=dialog], .modal, [class*=modal]').evaluate_all(
+                                "(els) => els.filter(e => e.getBoundingClientRect().width>0).map(e => (e.innerText||'').trim().slice(0,5000))"
+                            ),
+                            "bodyText": (await page.locator("body").inner_text())[-9000:],
+                            "visibleTextMatches": await page.get_by_text(term, exact=False).all_text_contents(),
                             "checkboxes": await page.locator("input[type=checkbox]").evaluate_all(
                                 "(els) => els.map(e => ({checked:e.checked, label:(e.closest('label')?.innerText || e.parentElement?.innerText || '').trim().slice(0,300)}))"
                             )
