@@ -56,19 +56,18 @@ function render(){
 }
 async function refresh(){
  try{
-  const r=await fetch('./data/incidents.json?ts='+Date.now(),{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);
+  const r=await fetch('./incidents.json?ts='+Date.now(),{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);
   const d=await r.json();if(!Array.isArray(d.incidents))throw Error('Unexpected feed format');
-  incidents=d.incidents;const t=d.updated_at?new Date(d.updated_at):null;
-  const age=t?Date.now()-t.getTime():Infinity;
-  badge.textContent=age<10*60*1000?'LIVE':age<60*60*1000?'STALE':'OLD DATA';
-  badge.style.background=age<10*60*1000?'#166534':'#854d0e';
-  updated.textContent=t?'Feed updated '+t.toLocaleString():'Timestamp unavailable';
-  notice.textContent=d.source||'Source: verified incident feed';
+  incidents=d.incidents;const t=d.lastSuccessAt?new Date(d.lastSuccessAt):null;
+  badge.textContent=d.status==='live'?'LIVE':d.status==='stale'?'STALE':'OFFLINE';
+  badge.style.background=d.status==='live'?'#166534':d.status==='stale'?'#854d0e':'#7f1d1d';
+  updated.textContent=t?'Last successful collection '+t.toLocaleString():'No successful collection yet';
+  notice.textContent=d.error||'Collector status: '+d.status+'.';
   render();
  }catch(e){
-  badge.textContent='OFFLINE';badge.style.background='#7f1d1d';
-  updated.textContent='Unable to load verified feed';
-  notice.textContent='No verified live feed is currently available ('+e.message+'). The dashboard will not substitute sample calls.';
+  badge.textContent=incidents.length?'STALE':'OFFLINE';badge.style.background=incidents.length?'#854d0e':'#7f1d1d';
+  updated.textContent='Unable to refresh verified feed';
+  notice.textContent='No new verified live feed is available ('+e.message+'). The dashboard will not substitute sample calls.';
  }
 }
 ['area','status','kind'].forEach(id=>document.getElementById(id).addEventListener('change',render));
