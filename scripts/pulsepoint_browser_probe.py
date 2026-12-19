@@ -58,15 +58,19 @@ async def main():
             report["links"] = await page.locator("a").evaluate_all(
                 "(els) => els.slice(0,100).map(e => ({text:(e.innerText||'').trim().slice(0,150), href:e.href}))"
             )
-            # Open the visible public setup flow and inspect its controls.
-            create_feed = page.get_by_role("button", name="Create New Feed")
-            if await create_feed.count() and await create_feed.is_visible():
-                try:
-                    await create_feed.click(timeout=5000)
-                    await page.wait_for_timeout(3000)
-                    report["agencyFinder"] = {
+            # Open the visible public setup flow using the rendered button text.
+            try:
+                create_feed = page.locator("button").filter(has_text="Create New Feed").first
+                if await create_feed.count() == 0:
+                    create_feed = page.get_by_text("Create New Feed", exact=True).first
+                report["agencyFinder"] = {"buttonFound": bool(await create_feed.count())}
+                if await create_feed.count():
+                    await create_feed.click(timeout=10000, force=False)
+                    await page.wait_for_timeout(5000)
+                    report["agencyFinder"].update({
                         "opened": True,
-                        "bodyText": (await page.locator("body").inner_text())[:12000],
+                        "url": page.url,
+                        "bodyText": (await page.locator("body").inner_text())[:16000],
                         "inputs": await page.locator("input, select, textarea").evaluate_all(
                             "(els) => els.slice(0,100).map(e => ({tag:e.tagName, type:e.getAttribute('type'), placeholder:e.getAttribute('placeholder'), aria:e.getAttribute('aria-label'), name:e.getAttribute('name')}))"
                         ),
@@ -76,9 +80,13 @@ async def main():
                         "links": await page.locator("a").evaluate_all(
                             "(els) => els.slice(0,100).map(e => ({text:(e.innerText||'').trim().slice(0,150), href:e.href}))"
                         )
-                    }
-                except Exception as exc:
-                    report["agencyFinder"] = {"opened": False, "error": str(exc)[:500]}
+                    })
+                else:
+                    report["agencyFinder"]["opened"] = False
+                    report["agencyFinder"]["reason"] = "Create New Feed button not found in rendered page"
+            except Exception as exc:
+                report["agencyFinder"] = {"opened": False, "error": str(exc)[:1000],
+                    "bodyText": (await page.locator("body").inner_text())[:8000]}
             await page.screenshot(path=str(SHOT), full_page=True)
             report["status"] = "loaded" if report["bodyText"].strip() else "blank"
         except Exception as exc:
