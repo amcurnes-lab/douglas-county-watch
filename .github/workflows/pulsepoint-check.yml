@@ -4,6 +4,10 @@ on:
   workflow_dispatch:
   schedule:
     - cron: '*/5 * * * *'
+  push:
+    paths:
+      - '.github/workflows/pulsepoint-check.yml'
+      - 'scripts/pulsepoint_browser_probe.py'
 
 permissions:
   contents: write
@@ -36,7 +40,7 @@ jobs:
           fi
 
   browser-inspect:
-    if: github.event_name == 'schedule' && github.run_number == 4
+    if: github.event_name == 'push' && github.run_number == 4
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
