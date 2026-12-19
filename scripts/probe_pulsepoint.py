@@ -63,7 +63,6 @@ def main():
     result = {
         "status": state,
         "lastSuccessAt": last_success,
-        "checkedAt": now(),
         "error": error or "No verified incident records were returned.",
         "diagnostic": diagnostic,
         "incidents": old_incidents,
