@@ -87,6 +87,23 @@ async def main():
             except Exception as exc:
                 report["agencyFinder"] = {"opened": False, "error": str(exc)[:1000],
                     "bodyText": (await page.locator("body").inner_text())[:8000]}
+            # Follow the visible Find Agencies flow and inspect its public search UI.
+            if report.get("agencyFinder", {}).get("opened"):
+                try:
+                    find_btn = page.get_by_role("button", name="Find Agencies")
+                    await find_btn.click(timeout=8000)
+                    await page.wait_for_timeout(2500)
+                    report["agencyFinder"]["findAgencies"] = {
+                        "bodyText": (await page.locator("body").inner_text())[:16000],
+                        "inputs": await page.locator("input, select, textarea").evaluate_all(
+                            "(els) => els.slice(0,100).map(e => ({tag:e.tagName, type:e.getAttribute('type'), placeholder:e.getAttribute('placeholder'), aria:e.getAttribute('aria-label'), name:e.getAttribute('name'), value:e.value||'', options:e.tagName==='SELECT'?Array.from(e.options).map(o=>({text:o.text,value:o.value})):[]}))"
+                        ),
+                        "buttons": await page.locator("button, [role=button]").evaluate_all(
+                            "(els) => els.slice(0,100).map(e => ({text:(e.innerText||e.getAttribute('aria-label')||'').trim().slice(0,200), aria:e.getAttribute('aria-label')}))"
+                        )
+                    }
+                except Exception as exc:
+                    report["agencyFinder"]["findAgencies"] = {"error": str(exc)[:1000]}
             await page.screenshot(path=str(SHOT), full_page=True)
             report["status"] = "loaded" if report["bodyText"].strip() else "blank"
         except Exception as exc:
