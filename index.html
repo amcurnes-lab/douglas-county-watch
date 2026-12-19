@@ -198,7 +198,7 @@ footer{text-align:center;color:var(--muted);font-size:11px;padding:6px 14px 26px
       </iframe>
     </div>
     <div class="embed-bar" id="embedBar" style="display:none">
-      <span>Showing official PulsePoint live feed for Lawrence-Douglas County Fire Medical (EMS1306).</span>
+      <span>Showing the official PulsePoint feed for Douglas County, Kansas (Lawrence-Douglas County Fire Medical). Eudora EMS coverage is included in the countywide medical response area; a separate Eudora Fire feed ID has not yet been verified.</span>
       <a class="reset-zoom" href="https://web.pulsepoint.org/?agencies=EMS1306" target="_blank" rel="noopener noreferrer">Open Full Screen ↗</a>
     </div>
   </section>
@@ -376,6 +376,9 @@ function showLiveEmbed() {
 
 viewCustomBtn.addEventListener("click", showCustomMap);
 viewLiveBtn.addEventListener("click", showLiveEmbed);
+
+// Open the official PulsePoint feed by default; the custom map remains available as an alternate view.
+showLiveEmbed();
 
 resetMapBtn.addEventListener("click", () => {
   if (isLiveEmbed) showCustomMap();
