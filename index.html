@@ -1,75 +1,653 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#142638"><title>Douglas County Watch</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#142638">
+<title>Douglas County Watch</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
-:root{--navy:#142638;--ink:#172536;--muted:#64748b;--line:#e2e8f0;--bg:#f1f5f9;--blue:#2563eb}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,sans-serif}
-header{background:var(--navy);color:white;padding:15px max(16px,env(safe-area-inset-left));display:flex;justify-content:space-between;align-items:center;gap:12px;position:sticky;top:0;z-index:10}
-h1{font-size:19px;margin:0}.sub{font-size:12px;color:#cbd5e1}
-.badge{font-size:11px;font-weight:800;padding:6px 10px;border-radius:20px;background:#854d0e;color:#fef3c7;white-space:nowrap}
-main{max-width:1280px;margin:auto;padding:12px;display:grid;gap:14px}
-.panel{background:white;border:1px solid var(--line);border-radius:14px;overflow:hidden}
-.head{padding:13px 15px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}
-h2{font-size:15px;margin:0}.muted{color:var(--muted);font-size:12px}
-#map{height:430px;background:#e2e8f0}.filters{padding:12px;display:flex;gap:8px;flex-wrap:wrap;background:#f8fafc}
-select,button{font:inherit;border:1px solid #cbd5e1;border-radius:9px;padding:8px 10px;background:white;color:var(--ink)}
-#list{padding:10px;display:grid;gap:8px;max-height:620px;overflow:auto}
-.incident{padding:11px;border:1px solid var(--line);border-radius:10px;display:grid;grid-template-columns:38px 1fr auto;gap:10px;align-items:center;cursor:pointer}
-.symbol{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;font-size:19px}
-.incident strong{font-size:13px}.incident small{display:block;color:var(--muted);font-size:11px}
-#notice{padding:14px;color:var(--muted);font-size:13px}
-@media(min-width:850px){main{grid-template-columns:1.2fr .8fr}.map-panel{grid-column:1}.list-panel{grid-column:2;grid-row:1 / span 2}.map-panel #map{height:calc(100vh - 210px);min-height:470px}}
-</style></head>
+:root{
+  --navy:#142638;
+  --navy-light:#233d58;
+  --ink:#172536;
+  --muted:#64748b;
+  --line:#e2e8f0;
+  --bg:#f1f5f9;
+  --card:#ffffff;
+  --blue:#2563eb;
+  --green:#16a34a;
+  --amber:#d97706;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+
+/* Header */
+header{background:var(--navy);color:#fff;padding:14px max(16px,env(safe-area-inset-left));display:flex;align-items:center;justify-content:space-between;gap:12px;position:sticky;top:0;z-index:1000;box-shadow:0 2px 10px rgba(0,0,0,.15)}
+.brand{display:flex;align-items:center;gap:11px}
+.logo{width:40px;height:40px;border-radius:11px;background:var(--navy-light);display:grid;place-items:center;font-size:22px;flex:none}
+h1{font-size:18px;line-height:1.15;margin:0;font-weight:700}
+.sub{font-size:12px;color:#cbd5e1;margin-top:2px}
+.status-pill{font-size:11px;font-weight:700;padding:5px 10px;border-radius:999px;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;letter-spacing:.02em}
+.status-pill.demo{background:#854d0e;color:#fef3c7}
+.status-pill.live{background:#166534;color:#dcfce7}
+.status-pill.stale{background:#92400e;color:#fef3c7}
+.status-pill.offline{background:#991b1b;color:#fee2e2}
+.dot-pulse{width:7px;height:7px;border-radius:50%;background:currentColor}
+
+/* Layout */
+main{max-width:1220px;margin:auto;padding:12px;display:grid;gap:14px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;box-shadow:0 1px 3px rgba(15,23,42,.04);scroll-margin-top:76px}
+.panel-head{padding:13px 15px 10px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;border-bottom:1px solid #f1f5f9}
+.panel-head h2{font-size:15px;font-weight:700;margin:0}
+.head-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.hint{font-size:12px;color:var(--muted)}
+.reset-zoom{border:1px solid #cbd5e1;background:#fff;border-radius:8px;padding:4px 9px;font-size:11px;font-weight:600;color:var(--navy);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:4px}
+.reset-zoom:hover{background:#f1f5f9}
+.reset-zoom.active-toggle{background:var(--blue);border-color:var(--blue);color:#fff}
+
+/* Map & Embed Views */
+#map{height:380px;width:100%;background:#e2e8f0;z-index:1}
+#pulsepointView{display:none;width:100%;height:540px;background:#e2e8f0;position:relative}
+#pulsepointView iframe{width:100%;height:100%;border:0;display:block}
+.embed-bar{padding:8px 14px;background:#f8fafc;border-top:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12px;color:#475569}
+
+.map-legend{padding:9px 14px;display:flex;gap:8px 13px;flex-wrap:wrap;font-size:12px;color:#475569;background:#f8fafc;border-top:1px solid var(--line)}
+.legend-item{display:inline-flex;align-items:center;gap:5px}
+.legend-badge{width:20px;height:20px;border-radius:50%;display:inline-grid;place-items:center;color:#fff;font-size:11px}
+
+/* Selected Incident Details Card */
+.details{padding:14px 15px;background:#ffffff;border-top:1px solid var(--line)}
+.details-header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.details h3{margin:0;font-size:15px;display:flex;align-items:center;gap:7px}
+.detail-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.detail-label{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.detail-value{font-size:13px;font-weight:500;margin-top:2px;color:var(--ink)}
+.unit-badges{display:flex;gap:5px;flex-wrap:wrap;margin-top:3px}
+.unit-pill{font-size:11px;font-weight:700;background:#e2e8f0;color:#1e293b;padding:2px 7px;border-radius:6px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.updates-box{margin-top:10px;padding-top:10px;border-top:1px solid var(--line);font-size:12px;color:#334155}
+
+
+/* Sync PulsePoint Bar */
+.sync-bar{padding:10px 14px;background:#eff6ff;border-bottom:1px solid #bfdbfe;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.sync-bar .hint{color:#1e3a8a;font-weight:500}
+.sync-modal-backdrop{display:none;position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:2000;align-items:center;justify-content:center;padding:14px}
+.sync-modal-backdrop.open{display:flex}
+.sync-modal{background:#fff;border-radius:16px;max-width:540px;width:100%;padding:16px;box-shadow:0 12px 32px rgba(15,23,42,.25);display:grid;gap:12px}
+.sync-modal h3{margin:0;font-size:16px;color:var(--navy)}
+.sync-modal textarea{width:100%;min-height:140px;font:12px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;border:1px solid #cbd5e1;border-radius:10px;padding:10px;resize:vertical}
+.sync-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+
+/* Filters */
+.filters{padding:12px 14px;display:grid;gap:10px;background:#f8fafc;border-bottom:1px solid var(--line)}
+.select-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+@media(max-width:520px){.select-grid{grid-template-columns:1fr 1fr}}
+select,input[type="text"],input[type="url"],input[type="time"],input[type="number"]{font:inherit;border:1px solid #cbd5e1;border-radius:10px;background:#fff;padding:9px 10px;min-width:0;color:var(--ink);font-size:13px}
+.chip-scroll{display:flex;gap:7px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
+.chip-scroll::-webkit-scrollbar{display:none}
+.chip{border:1px solid #cbd5e1;background:#fff;border-radius:999px;padding:7px 12px;color:#334155;cursor:pointer;font-size:13px;font-weight:600;white-space:nowrap;display:inline-flex;align-items:center;gap:5px;transition:all .15s}
+.chip.active{background:var(--blue);border-color:var(--blue);color:#fff}
+
+/* Incident List */
+.incidents{padding:12px;display:grid;gap:9px;max-height:540px;overflow-y:auto}
+.incident{width:100%;text-align:left;border:1px solid var(--line);border-radius:13px;padding:11px 12px;display:flex;align-items:center;gap:11px;background:#fff;cursor:pointer;transition:border-color .15s,background .15s}
+.incident:hover{border-color:#94a3b8}
+.incident.selected{border-color:var(--blue);background:#eff6ff;box-shadow:0 0 0 1px var(--blue)}
+.incident-icon{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;font-size:21px;flex:none}
+.incident-main{min-width:0;flex:1}
+.incident-top{display:flex;align-items:center;gap:6px}
+.incident-title{font-weight:700;font-size:14px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.status-tag{font-size:10px;font-weight:700;text-transform:uppercase;padding:2px 6px;border-radius:5px;flex:none}
+.status-active{background:#dcfce7;color:#166534}
+.status-cleared{background:#e2e8f0;color:#475569}
+.incident-addr{font-size:12px;color:#334155;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.incident-meta{font-size:11px;color:var(--muted);margin-top:3px;display:flex;gap:8px;flex-wrap:wrap}
+.time{font-size:12px;font-weight:600;color:#475569;white-space:nowrap;align-self:flex-start}
+
+/* Alerts & Data Source Settings */
+.settings{padding:14px 15px;display:grid;gap:14px}
+.setting-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.setting-row label{font-weight:600;font-size:14px}
+.sub-label{font-size:12px;color:var(--muted);font-weight:400;display:block;margin-top:2px}
+.checks{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.checks label{font-size:13px;font-weight:500;display:flex;gap:8px;align-items:center;background:#f8fafc;padding:8px 10px;border-radius:9px;border:1px solid var(--line);cursor:pointer}
+.checks input{width:17px;height:17px;accent-color:var(--blue)}
+.btn{border:1px solid #cbd5e1;background:#fff;border-radius:10px;padding:9px 13px;color:var(--ink);font-size:13px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.btn:hover{background:#f1f5f9}
+.btn-primary{background:var(--blue);border-color:var(--blue);color:#fff}
+.btn-primary:hover{background:#1d4ed8}
+
+/* Collapsible Feed Endpoint Box */
+details.feed-config{border-top:1px solid var(--line);background:#f8fafc;padding:12px 15px}
+details.feed-config summary{font-size:13px;font-weight:700;cursor:pointer;color:var(--navy);list-style:none;display:flex;align-items:center;justify-content:space-between}
+details.feed-config summary::-webkit-details-marker{display:none}
+.feed-form{margin-top:10px;display:grid;gap:9px}
+.feed-input-row{display:flex;gap:8px}
+.feed-input-row input{flex:1}
+
+/* Map Pins */
+.leaflet-popup-content{font-family:system-ui,sans-serif;margin:10px 12px}
+.pin{width:34px;height:34px;border:2.5px solid #fff;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:16px;box-shadow:0 2px 6px rgba(15,23,42,.38);transition:transform .2s}
+.pin.active-pin{transform:scale(1.2);box-shadow:0 0 0 4px rgba(37,99,235,.35),0 3px 8px rgba(15,23,42,.45)}
+.pin.cleared{opacity:.68}
+
+footer{text-align:center;color:var(--muted);font-size:11px;padding:6px 14px 26px;line-height:1.5}
+
+@media(min-width:820px){
+  main{grid-template-columns:1.2fr .85fr;align-items:start}
+  .map-panel{grid-column:1}
+  .list-panel{grid-column:2;grid-row:1 / span 2}
+  .settings-panel{grid-column:1}
+  #map{height:440px}
+}
+</style>
+</head>
 <body>
-<header><div><h1>📡 Douglas County Watch</h1><div class="sub">Lawrence · Eudora · Baldwin City · Lecompton · Rural Douglas County</div></div><span id="badge" class="badge">CONNECTING</span></header>
+
+<header>
+  <div class="brand">
+    <div class="logo">📡</div>
+    <div>
+      <h1>Douglas County Watch</h1>
+      <div class="sub">Lawrence · Eudora · Baldwin City · Lecompton</div>
+    </div>
+  </div>
+  <span class="status-pill stale" id="feedBadge"><i class="dot-pulse"></i> CONNECTING</span>
+</header>
+
 <main>
-<section class="panel map-panel"><div class="head"><h2>Douglas County Incident Map</h2><span id="updated" class="muted">Waiting for feed…</span></div><div id="map"></div><div id="notice">This dashboard will show verified feed data only. No sample incidents are displayed as real calls.</div></section>
-<section class="panel list-panel"><div class="head"><h2>Dispatch Feed</h2><span id="count" class="muted">0 incidents</span></div>
-<div class="filters"><select id="area"><option value="All">All Douglas County</option><option>Eudora</option><option>Lawrence</option><option>Baldwin City</option><option>Lecompton</option><option>Rural</option></select><select id="status"><option value="All">Active & recent</option><option>Active</option><option>Cleared</option></select><select id="kind"><option value="All">All incident types</option><option>Medical</option><option>Fire</option><option>FireAlarm</option><option>Traffic</option><option>Hazmat</option><option>Police</option><option>Other</option></select></div>
-<div id="list"><div id="empty" class="muted">No verified incident feed is available yet.</div></div></section>
+  <!-- MAP & ACTIVE INCIDENT DETAILS PANEL -->
+  <section class="panel map-panel" id="mapPanel">
+    <div class="panel-head">
+      <h2>Douglas County Incident Map</h2>
+      <div class="head-actions">
+        <span class="hint" id="mapCount">7 markers</span>
+        <button class="reset-zoom active-toggle" id="viewCustomBtn" type="button">Custom Map</button>
+        <button class="reset-zoom" id="viewLiveBtn" type="button">Live PulsePoint</button>
+        <button class="reset-zoom" id="resetMapBtn" type="button" title="Zoom back out to all of Douglas County">County View</button>
+      </div>
+    </div>
+
+    <!-- Custom Leaflet Map View -->
+    <div id="customMapWrap">
+      <div id="map" role="region" aria-label="Interactive emergency incident map of Douglas County, Kansas"></div>
+      <div class="map-legend">
+        <span class="legend-item"><i class="legend-badge" style="background:#dc2626">✚</i> Medical</span>
+        <span class="legend-item"><i class="legend-badge" style="background:#ea580c">🚒</i> Fire</span>
+        <span class="legend-item"><i class="legend-badge" style="background:#e11d48">🔔</i> Fire Alarm</span>
+        <span class="legend-item"><i class="legend-badge" style="background:#d97706">🚗</i> Traffic</span>
+        <span class="legend-item"><i class="legend-badge" style="background:#9333ea">⚠️</i> Hazmat</span>
+        <span class="legend-item"><i class="legend-badge" style="background:#2563eb">🚓</i> Police</span>
+        <span class="legend-item"><i class="legend-badge" style="background:#475569">🚨</i> Other</span>
+      </div>
+      <div class="details" id="detailsCard">
+        <div class="hint">Tap a map icon or incident card below to inspect dispatch details.</div>
+      </div>
+    </div>
+
+    <!-- Live PulsePoint Embed View -->
+    <div id="pulsepointView">
+      <iframe
+        id="ppIframe"
+        data-src="https://web.pulsepoint.org/?agencies=EMS1306"
+        title="Lawrence-Douglas County Fire Medical Live PulsePoint Feed"
+        loading="lazy"
+        referrerpolicy="no-referrer-when-downgrade"
+        allow="geolocation">
+      </iframe>
+    </div>
+    <div class="embed-bar" id="embedBar" style="display:none">
+      <span>Showing official PulsePoint live feed for Lawrence-Douglas County Fire Medical (EMS1306).</span>
+      <a class="reset-zoom" href="https://web.pulsepoint.org/?agencies=EMS1306" target="_blank" rel="noopener noreferrer">Open Full Screen ↗</a>
+    </div>
+  </section>
+
+  <!-- INCIDENT LIST PANEL -->
+  <section class="panel list-panel">
+    <div class="panel-head">
+      <h2>Dispatch Feed</h2>
+      <div class="head-actions">
+        <span class="hint" id="resultCount">7 shown</span>
+        <button class="btn btn-primary" id="refreshNowBtn" type="button" style="padding:5px 10px;font-size:11px;border-radius:8px">↻ Refresh</button>
+      </div>
+    </div>
+
+    <div class="filters">
+      <div class="select-grid">
+        <select id="areaFilter" aria-label="Filter by city or area">
+          <option value="All">All Douglas County</option>
+          <option value="Eudora">Eudora</option>
+          <option value="Lawrence">Lawrence</option>
+          <option value="Baldwin City">Baldwin City</option>
+          <option value="Lecompton">Lecompton</option>
+          <option value="Rural">Rural / County</option>
+        </select>
+        <select id="statusFilter" aria-label="Filter by incident status">
+          <option value="All">Active &amp; Recent</option>
+          <option value="Active">Active Only</option>
+          <option value="Cleared">Cleared Only</option>
+        </select>
+        <select id="periodFilter" aria-label="Filter by time window">
+          <option value="all">Any Time</option>
+          <option value="2">Last 2 Hours</option>
+          <option value="6">Last 6 Hours</option>
+          <option value="24">Last 24 Hours</option>
+        </select>
+      </div>
+
+      <div class="chip-scroll" id="typeFilters" role="group" aria-label="Filter by incident category">
+        <button class="chip active" data-type="All" type="button">All</button>
+        <button class="chip" data-type="Medical" type="button">✚ Medical</button>
+        <button class="chip" data-type="Fire" type="button">🚒 Fire</button>
+        <button class="chip" data-type="FireAlarm" type="button">🔔 Fire Alarm</button>
+        <button class="chip" data-type="Traffic" type="button">🚗 Traffic</button>
+        <button class="chip" data-type="Hazmat" type="button">⚠️ Hazmat</button>
+        <button class="chip" data-type="Police" type="button">🚓 Police</button>
+        <button class="chip" data-type="Other" type="button">🚨 Other</button>
+      </div>
+    </div>
+
+    <div class="incidents" id="incidentList"></div>
+  </section>
+
+  <!-- EUDORA ALERTS & LIVE FEED CONNECTION PANEL -->
+  <section class="panel settings-panel">
+    <div class="panel-head">
+      <h2>Eudora &amp; County Alert Preferences</h2>
+      <span class="hint">Saved on device</span>
+    </div>
+
+    <div class="settings">
+      <div class="setting-row">
+        <div>
+          <label for="alertScope">Alert Coverage Area</label>
+          <span class="sub-label">Choose Eudora-only, radius, or countywide</span>
+        </div>
+        <select id="alertScope">
+          <option value="eudora">Eudora Only</option>
+          <option value="radius5">Within 5 mi of Eudora</option>
+          <option value="county">All Douglas County</option>
+        </select>
+      </div>
+
+      <div>
+        <div style="font-weight:600;font-size:14px;margin-bottom:8px">Alert Incident Types</div>
+        <div class="checks" id="alertTypes">
+          <label><input type="checkbox" value="Fire" checked>🚒 Fire</label>
+          <label><input type="checkbox" value="FireAlarm" checked>🔔 Fire Alarm</label>
+          <label><input type="checkbox" value="Traffic" checked>🚗 Traffic</label>
+          <label><input type="checkbox" value="Hazmat" checked>⚠️ Hazmat</label>
+          <label><input type="checkbox" value="Medical">✚ Medical / EMS</label>
+          <label><input type="checkbox" value="Police">🚓 Police</label>
+        </div>
+      </div>
+
+      <div class="setting-row">
+        <div>
+          <label for="quietToggle">Quiet Hours (10:00 PM – 6:30 AM)</label>
+          <span class="sub-label">Silence non-critical alerts overnight</span>
+        </div>
+        <input id="quietToggle" type="checkbox" style="width:19px;height:19px;accent-color:#2563eb">
+      </div>
+
+      <div class="setting-row">
+        <div>
+          <label for="notifyBtn">Device Notifications</label>
+          <span class="sub-label" id="notifyStatus">Permission not yet enabled</span>
+        </div>
+        <button class="btn" id="notifyBtn" type="button">Enable Alerts</button>
+      </div>
+    </div>
+
+    <div class="settings" style="padding-top:0">
+      <div class="hint" id="feedSyncStatus">Connecting to the cloud incident collector…</div>
+      <div class="hint">Collector: PulsePoint EMS1306 · Cloud polling every 2 minutes · Dashboard refresh every 60 seconds.</div>
+    </div>
+  </section>
 </main>
-<footer style="text-align:center;padding:10px 16px 24px;color:#64748b;font-size:11px">Personal information display only · Not for official emergency response. Feed status and timestamp are shown separately from incident content.</footer>
+
+
+
+
+<footer>
+  Douglas County Watch · Personal dashboard · Data from PulsePoint · Not for official emergency response. Browser alerts require this page to be open.
+</footer>
+
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
-const map=L.map('map').setView([38.925,-95.215],10);
-L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Tiles © Esri'}).addTo(map);
-let incidents=[],markers=[];
-const colors={Medical:'#dc2626',Fire:'#ea580c',FireAlarm:'#e11d48',Traffic:'#d97706',Hazmat:'#9333ea',Police:'#2563eb',Other:'#475569'};
-const icons={Medical:'✚',Fire:'🚒',FireAlarm:'🔔',Traffic:'🚗',Hazmat:'⚠️',Police:'🚓',Other:'🚨'};
-const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function filtered(){return incidents.filter(x=>(area.value==='All'||x.city===area.value)&&(status.value==='All'||x.status===status.value)&&(kind.value==='All'||x.type===kind.value))}
-function render(){
- const rows=filtered();count.textContent=rows.length+' incidents';list.innerHTML='';
- markers.forEach(m=>map.removeLayer(m));markers=[];
- if(!rows.length){list.innerHTML='<div class="muted" style="padding:14px">No incidents match these filters.</div>';return}
- rows.forEach(x=>{
-  const c=colors[x.type]||colors.Other,icon=icons[x.type]||icons.Other;
-  const el=document.createElement('div');el.className='incident';
-  el.innerHTML='<span class="symbol" style="background:'+c+'18;color:'+c+'">'+icon+'</span><span><strong>'+esc(x.title||x.type||'Incident')+'</strong><small>'+esc(x.address||x.city||'Location unavailable')+' · '+esc(x.time||'')+'</small><small>'+esc(x.city||'')+' · '+esc((x.units||[]).join(', '))+'</small></span><small>'+esc(x.status||'')+'</small>';
-  el.onclick=()=>{if(Number.isFinite(+x.lat)&&Number.isFinite(+x.lon)){map.flyTo([+x.lat,+x.lon],14);const m=markers.find(z=>z._dcwId===x.id);if(m)m.openPopup()}};
-  list.appendChild(el);
-  if(Number.isFinite(+x.lat)&&Number.isFinite(+x.lon)){const m=L.marker([+x.lat,+x.lon]).addTo(map).bindPopup('<b>'+esc(x.title||x.type)+'</b><br>'+esc(x.address||''));m._dcwId=x.id;markers.push(m)}
- });
+const CATEGORIES = {
+  Medical:   { label: "Medical / EMS", icon: "✚",  color: "#dc2626" },
+  Fire:      { label: "Fire",          icon: "🚒", color: "#ea580c" },
+  FireAlarm: { label: "Fire Alarm",    icon: "🔔", color: "#e11d48" },
+  Traffic:   { label: "Traffic",       icon: "🚗", color: "#d97706" },
+  Hazmat:    { label: "Hazmat",        icon: "⚠️", color: "#9333ea" },
+  Police:    { label: "Police",        icon: "🚓", color: "#2563eb" },
+  Other:     { label: "Other",         icon: "🚨", color: "#475569" }
+};
+
+const COUNTY_CENTER = [38.925, -95.215];
+const COUNTY_ZOOM = 10;
+
+let incidents = [];
+let activeType = "All";
+let selectedId = null;
+let markers = {};
+let isLiveEmbed = false;
+
+const map = L.map("map", { zoomControl: true }).setView(COUNTY_CENTER, COUNTY_ZOOM);
+L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", {
+  maxZoom: 19,
+  attribution: "Tiles &copy; Esri"
+}).addTo(map);
+
+// View Switcher (Custom Map vs Live PulsePoint Embed)
+const customMapWrap = document.getElementById("customMapWrap");
+const pulsepointView = document.getElementById("pulsepointView");
+const embedBar = document.getElementById("embedBar");
+const viewCustomBtn = document.getElementById("viewCustomBtn");
+const viewLiveBtn = document.getElementById("viewLiveBtn");
+const resetMapBtn = document.getElementById("resetMapBtn");
+const ppIframe = document.getElementById("ppIframe");
+
+function showCustomMap() {
+  isLiveEmbed = false;
+  customMapWrap.style.display = "block";
+  pulsepointView.style.display = "none";
+  embedBar.style.display = "none";
+  resetMapBtn.style.display = "inline-flex";
+  viewCustomBtn.classList.add("active-toggle");
+  viewLiveBtn.classList.remove("active-toggle");
+  setTimeout(() => map.invalidateSize(), 100);
 }
-async function refresh(){
- try{
-  const r=await fetch('./incidents.json?ts='+Date.now(),{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);
-  const d=await r.json();if(!Array.isArray(d.incidents))throw Error('Unexpected feed format');
-  incidents=d.incidents;const t=d.lastSuccessAt?new Date(d.lastSuccessAt):null;
-  badge.textContent=d.status==='live'?'LIVE':d.status==='stale'?'STALE':'OFFLINE';
-  badge.style.background=d.status==='live'?'#166534':d.status==='stale'?'#854d0e':'#7f1d1d';
-  updated.textContent=t?'Last successful collection '+t.toLocaleString():'No successful collection yet';
-  notice.textContent=d.error||'Collector status: '+d.status+'.';
-  render();
- }catch(e){
-  badge.textContent=incidents.length?'STALE':'OFFLINE';badge.style.background=incidents.length?'#854d0e':'#7f1d1d';
-  updated.textContent='Unable to refresh verified feed';
-  notice.textContent='No new verified live feed is available ('+e.message+'). The dashboard will not substitute sample calls.';
- }
+
+function showLiveEmbed() {
+  isLiveEmbed = true;
+  if (!ppIframe.getAttribute("src")) {
+    ppIframe.setAttribute("src", ppIframe.getAttribute("data-src"));
+  }
+  customMapWrap.style.display = "none";
+  pulsepointView.style.display = "block";
+  embedBar.style.display = "flex";
+  resetMapBtn.style.display = "none";
+  viewLiveBtn.classList.add("active-toggle");
+  viewCustomBtn.classList.remove("active-toggle");
 }
-['area','status','kind'].forEach(id=>document.getElementById(id).addEventListener('change',render));
-refresh();setInterval(refresh,60000);
-</script></body></html>
+
+viewCustomBtn.addEventListener("click", showCustomMap);
+viewLiveBtn.addEventListener("click", showLiveEmbed);
+
+resetMapBtn.addEventListener("click", () => {
+  if (isLiveEmbed) showCustomMap();
+  map.flyTo(COUNTY_CENTER, COUNTY_ZOOM, { duration: 0.7 });
+});
+
+function getFilteredIncidents() {
+  const area = document.getElementById("areaFilter").value;
+  const status = document.getElementById("statusFilter").value;
+  const period = document.getElementById("periodFilter").value;
+
+  return incidents.filter(item => {
+    if (activeType !== "All" && item.type !== activeType) return false;
+    if (area !== "All" && item.city !== area) return false;
+    if (status !== "All" && item.status !== status) return false;
+    if (period !== "all" && typeof item.hoursAgo === "number" && item.hoursAgo > Number(period)) return false;
+    return true;
+  });
+}
+
+function selectIncident(id, focusMap = true) {
+  selectedId = id;
+  if (isLiveEmbed && focusMap) showCustomMap();
+  renderDashboard();
+  const target = incidents.find(i => i.id === id);
+  if (target && markers[id] && focusMap) {
+    const mapPanel = document.getElementById("mapPanel");
+    if (mapPanel) {
+      mapPanel.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+    setTimeout(() => {
+      map.invalidateSize();
+      map.flyTo([target.lat, target.lon], 14, { duration: 0.85 });
+      markers[id].openPopup();
+    }, 180);
+  }
+}
+
+function renderDashboard() {
+  const list = getFilteredIncidents();
+  document.getElementById("resultCount").textContent = `${list.length} shown`;
+  document.getElementById("mapCount").textContent = `${list.length} marker${list.length === 1 ? "" : "s"}`;
+
+  // Render List
+  const listEl = document.getElementById("incidentList");
+  if (list.length === 0) {
+    listEl.innerHTML = `<div class="hint" style="padding:14px;text-align:center">No incidents match the current filters.</div>`;
+  } else {
+    listEl.innerHTML = list.map(item => {
+      const cat = CATEGORIES[item.type] || CATEGORIES.Other;
+      const isSelected = item.id === selectedId;
+      const statusClass = item.status === "Active" ? "status-active" : "status-cleared";
+      return `
+        <button class="incident ${isSelected ? "selected" : ""}" data-id="${escapeHtml(item.id)}" type="button">
+          <span class="incident-icon" style="background:${cat.color}18;color:${cat.color}">${cat.icon}</span>
+          <span class="incident-main">
+            <span class="incident-top">
+              <span class="incident-title">${escapeHtml(item.title)}</span>
+              <span class="status-tag ${statusClass}">${item.status}</span>
+            </span>
+            <div class="incident-addr">${escapeHtml(item.address)}</div>
+            <div class="incident-meta">
+              <span>📍 ${escapeHtml(item.city)}</span>
+              <span>🚒 ${escapeHtml(item.units.join(", "))}</span>
+            </div>
+          </span>
+          <span class="time">${escapeHtml(item.time)}</span>
+        </button>
+      `;
+    }).join("");
+  }
+
+  listEl.querySelectorAll(".incident").forEach(btn => {
+    btn.addEventListener("click", () => selectIncident(btn.dataset.id, true));
+  });
+
+  // Render Details Card
+  const current = list.find(i => i.id === selectedId) || list[0];
+  const detailsEl = document.getElementById("detailsCard");
+  if (current) {
+    selectedId = current.id;
+    const cat = CATEGORIES[current.type] || CATEGORIES.Other;
+    const statusClass = current.status === "Active" ? "status-active" : "status-cleared";
+    detailsEl.innerHTML = `
+      <div class="details-header">
+        <h3><span>${cat.icon}</span> ${escapeHtml(current.title)}</h3>
+        <span class="status-tag ${statusClass}">${current.status}</span>
+      </div>
+      <div class="detail-grid">
+        <div>
+          <div class="detail-label">Address / Location</div>
+          <div class="detail-value">${escapeHtml(current.address)}</div>
+        </div>
+        <div>
+          <div class="detail-label">Dispatch Time</div>
+          <div class="detail-value">${escapeHtml(current.time)} (${escapeHtml(current.city)})</div>
+        </div>
+        <div style="grid-column:1 / -1">
+          <div class="detail-label">Responding Units</div>
+          <div class="unit-badges">
+            ${current.units.map(u => `<span class="unit-pill">${escapeHtml(u)}</span>`).join("")}
+          </div>
+        </div>
+      </div>
+      <div class="updates-box">
+        <strong>Dispatch Notes:</strong> ${escapeHtml(current.updates || "No additional notes.")}
+      </div>
+    `;
+  } else {
+    detailsEl.innerHTML = `<div class="hint">Adjust filters below to view incident details.</div>`;
+  }
+
+  // Render Map Markers
+  Object.values(markers).forEach(m => map.removeLayer(m));
+  markers = {};
+
+  list.filter(item => Number.isFinite(item.lat) && Number.isFinite(item.lon)).forEach(item => {
+    const cat = CATEGORIES[item.type] || CATEGORIES.Other;
+    const isSelected = item.id === selectedId;
+    const pinHtml = `<div class="pin ${item.status === "Cleared" ? "cleared" : ""} ${isSelected ? "active-pin" : ""}" style="background:${cat.color}">${cat.icon}</div>`;
+    const icon = L.divIcon({
+      className: "",
+      html: pinHtml,
+      iconSize: [34, 34],
+      iconAnchor: [17, 17],
+      popupAnchor: [0, -16]
+    });
+
+    const marker = L.marker([item.lat, item.lon], { icon })
+      .addTo(map)
+      .bindPopup(`
+        <strong>${cat.icon} ${escapeHtml(item.title)}</strong><br>
+        <span style="font-size:12px;color:#334155">${escapeHtml(item.address)}</span><br>
+        <span style="font-size:11px;color:#64748b">${item.time} · Units: ${escapeHtml(item.units.join(", "))}</span>
+      `);
+
+    marker.on("click", () => {
+      selectedId = item.id;
+      renderDashboard();
+    });
+    markers[item.id] = marker;
+  });
+}
+
+// Filter Event Listeners
+document.getElementById("typeFilters").addEventListener("click", e => {
+  const btn = e.target.closest("button[data-type]");
+  if (!btn) return;
+  activeType = btn.dataset.type;
+  document.querySelectorAll("#typeFilters .chip").forEach(c => c.classList.toggle("active", c === btn));
+  renderDashboard();
+});
+document.getElementById("areaFilter").addEventListener("change", renderDashboard);
+document.getElementById("statusFilter").addEventListener("change", renderDashboard);
+document.getElementById("periodFilter").addEventListener("change", renderDashboard);
+
+// Preferences Persistence
+const alertScopeEl = document.getElementById("alertScope");
+const quietToggleEl = document.getElementById("quietToggle");
+
+alertScopeEl.addEventListener("change", () => localStorage.setItem("dcw_scope", alertScopeEl.value));
+quietToggleEl.addEventListener("change", () => localStorage.setItem("dcw_quiet", quietToggleEl.checked));
+document.querySelectorAll("#alertTypes input").forEach(cb => {
+  cb.addEventListener("change", () => {
+    const selected = [...document.querySelectorAll("#alertTypes input:checked")].map(el => el.value);
+    localStorage.setItem("dcw_types", JSON.stringify(selected));
+  });
+});
+
+// Load Saved Preferences
+try {
+  const savedScope = localStorage.getItem("dcw_scope");
+  if (savedScope) alertScopeEl.value = savedScope;
+  const savedQuiet = localStorage.getItem("dcw_quiet");
+  if (savedQuiet !== null) quietToggleEl.checked = savedQuiet === "true";
+  const savedTypes = JSON.parse(localStorage.getItem("dcw_types") || "null");
+  if (savedTypes) {
+    document.querySelectorAll("#alertTypes input").forEach(cb => cb.checked = savedTypes.includes(cb.value));
+  }
+} catch (e) {}
+
+// Cloud-hosted PulsePoint feed. The server polls independently; this page only reads its JSON.
+function setFeedBadge(state, text) {
+  const badge = document.getElementById("feedBadge");
+  badge.className = `status-pill ${state}`;
+  badge.innerHTML = `<i class="dot-pulse"></i> ${text}`;
+}
+function escapeHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+}
+function milesBetween(aLat, aLon, bLat, bLon) {
+  const r = Math.PI / 180, dLat=(bLat-aLat)*r, dLon=(bLon-aLon)*r;
+  const x=Math.sin(dLat/2)**2+Math.cos(aLat*r)*Math.cos(bLat*r)*Math.sin(dLon/2)**2;
+  return 3958.8 * 2 * Math.atan2(Math.sqrt(x),Math.sqrt(1-x));
+}
+function shouldAlert(item) {
+  const selectedTypes = [...document.querySelectorAll("#alertTypes input:checked")].map(el => el.value);
+  if (!selectedTypes.includes(item.type)) return false;
+  const scope = alertScopeEl.value;
+  if (scope === "eudora") return item.city === "Eudora";
+  if (scope === "radius5") return Number.isFinite(item.lat) && Number.isFinite(item.lon) && milesBetween(item.lat,item.lon,38.9438,-95.0988) <= 5;
+  return true;
+}
+function notifyNewIncidents(items) {
+  if (!("Notification" in window) || Notification.permission !== "granted") return;
+  const quiet = quietToggleEl.checked;
+  const now = new Date(), mins = now.getHours()*60 + now.getMinutes();
+  if (quiet && (mins >= 22*60 || mins < 6*60+30)) return;
+  for (const item of items) {
+    if (!shouldAlert(item)) continue;
+    try { new Notification(`Douglas County: ${escapeHtml(item.title)}`, { body: `${escapeHtml(item.city)} · ${escapeHtml(item.address)}`, tag: `dcw-${item.id}` }); } catch (e) {}
+  }
+}
+let hasInitialSnapshot = false;
+async function fetchLiveFeed() {
+  const statusEl = document.getElementById("feedSyncStatus");
+  try {
+    const res = await fetch("./incidents.json", { cache: "no-store" });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    if (!Array.isArray(data.incidents)) throw new Error("The cloud feed returned an invalid response.");
+    const previousIds = new Set(incidents.map(i => String(i.id)));
+    const next = data.incidents.map(i => ({...i, units:Array.isArray(i.units)?i.units:[]}));
+    if (next.length || data.lastSuccessAt) {
+      incidents = next;
+      if (!incidents.some(i => i.id === selectedId)) selectedId = incidents[0]?.id || null;
+      localStorage.setItem("dcw_cached_incidents", JSON.stringify(incidents));
+      localStorage.setItem("dcw_cached_at", data.lastSuccessAt || "");
+      if (hasInitialSnapshot && data.status === "live") {
+        const added = incidents.filter(i => !previousIds.has(String(i.id)) && i.status === "Active");
+        if (added.length) notifyNewIncidents(added);
+      }
+      hasInitialSnapshot = true;
+      renderDashboard();
+    }
+    const updated = data.lastSuccessAt ? new Date(data.lastSuccessAt).toLocaleString() : "no successful collection yet";
+    if (data.status === "live") {
+      setFeedBadge("live", "LIVE");
+      statusEl.textContent = `Live · Last cloud collection ${updated} · ${incidents.length} calls available.`;
+    } else if (data.status === "stale") {
+      setFeedBadge("stale", "STALE");
+      statusEl.textContent = `Collector is not current. Last successful collection ${updated}. ${data.error || "Showing last-known calls."}`;
+    } else {
+      setFeedBadge("offline", "OFFLINE");
+      statusEl.textContent = `No successful cloud collection yet. ${data.error || "Waiting for first scheduled poll."}`;
+    }
+  } catch (err) {
+    setFeedBadge(incidents.length ? "stale" : "offline", incidents.length ? "STALE" : "OFFLINE");
+    statusEl.textContent = `Cannot reach cloud feed (${err.message}). ${incidents.length ? "Showing last-known calls." : "No live calls are available."}`;
+  }
+}
+
+// Restore last-known data immediately, then refresh from the cloud endpoint.
+try {
+  const cached = JSON.parse(localStorage.getItem("dcw_cached_incidents") || "null");
+  if (Array.isArray(cached)) {
+    incidents = cached;
+    selectedId = incidents[0]?.id || null;
+    hasInitialSnapshot = true;
+    setFeedBadge("stale", "CACHED");
+    document.getElementById("feedSyncStatus").textContent = `Showing cached calls from ${localStorage.getItem("dcw_cached_at") || "a previous session"}; checking cloud feed…`;
+  }
+} catch (e) {}
+
+document.getElementById("refreshNowBtn").addEventListener("click", fetchLiveFeed);
+fetchLiveFeed();
+setInterval(fetchLiveFeed, 60000);
+
+// Initial render is empty until the cloud feed returns; no fabricated sample incidents are shown.
+
+renderDashboard();
+showCustomMap();
+</script>
+</body>
+</html>
