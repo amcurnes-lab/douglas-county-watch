@@ -102,6 +102,18 @@ async def main():
                             "(els) => els.slice(0,100).map(e => ({text:(e.innerText||e.getAttribute('aria-label')||'').trim().slice(0,200), aria:e.getAttribute('aria-label')}))"
                         )
                     }
+                    search_box = page.get_by_placeholder("Search agency, city or zip code")
+                    searches = {}
+                    for term in ["Consolidated Fire 1", "Eudora Fire EMS", "Lawrence-Douglas Co."]:
+                        await search_box.fill(term)
+                        await page.wait_for_timeout(1800)
+                        searches[term] = {
+                            "bodyText": (await page.locator("body").inner_text())[-7000:],
+                            "checkboxes": await page.locator("input[type=checkbox]").evaluate_all(
+                                "(els) => els.map(e => ({checked:e.checked, label:(e.closest('label')?.innerText || e.parentElement?.innerText || '').trim().slice(0,300)}))"
+                            )
+                        }
+                    report["agencyFinder"]["agencySearches"] = searches
                 except Exception as exc:
                     report["agencyFinder"]["findAgencies"] = {"error": str(exc)[:1000]}
             await page.screenshot(path=str(SHOT), full_page=True)
